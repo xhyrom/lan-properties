@@ -4,6 +4,7 @@ import dev.xhyrom.lanprops.common.accessors.CustomDedicatedServerProperties;
 import dev.xhyrom.lanprops.common.accessors.CustomIntegratedServer;
 import dev.xhyrom.lanprops.common.screens.PropertiesScreen;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.ShareToLanScreen;
 import net.minecraft.network.chat.Component;
@@ -21,6 +22,8 @@ public class ShareToLanScreenMixin extends Screen {
     private static final Component LAN_PROPERTIES = Component.translatable("lan_properties.gui.properties");
 
     @Shadow private int port;
+    @Shadow private EditBox portEdit;
+    @Unique private String lan_properties$typedPort;
 
     protected ShareToLanScreenMixin(Component component) {
         super(component);
@@ -34,8 +37,9 @@ public class ShareToLanScreenMixin extends Screen {
         assert server != null;
         final CustomDedicatedServerProperties properties = server.lan_properties$customProperties();
 
+        lan_properties$typedPort = portEdit == null ? "" : portEdit.getValue();
         int preferred = properties.lan_properties$serverPort();
-        if (preferred >= 1024 && preferred <= 65535 && HttpUtil.isPortAvailable(preferred))
+        if (lan_properties$typedPort.isEmpty() && preferred >= 1024 && preferred <= 65535 && HttpUtil.isPortAvailable(preferred))
             this.port = preferred;
 
         this.addRenderableWidget(
@@ -43,5 +47,10 @@ public class ShareToLanScreenMixin extends Screen {
                         .bounds(8, 6, 90, 20)
                         .build()
         );
+    }
+
+    @Inject(method = "init", at = @At("RETURN"))
+    private void lan_properties$restorePort(CallbackInfo ci) {
+        if (!lan_properties$typedPort.isEmpty()) portEdit.setValue(lan_properties$typedPort);
     }
 }
