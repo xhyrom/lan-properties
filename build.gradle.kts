@@ -66,7 +66,22 @@ val collectMods = tasks.register<Sync>("collectMods") {
     }
 }
 
+fun modern(vararg versions: String) = VersionConfig(
+    minecraftVersion = versions.last(),
+    supportedMinecraftVersions = versions.toList(),
+    javaVersion = if (versions.last().startsWith("26.")) JavaVersion.toVersion(25) else JavaVersion.VERSION_21,
+    mappings = MappingsConfig("mojmap"),
+    fabricLoaderVersion = "0.20.1",
+    modern = true
+)
+
 val versionConfigs = mapOf(
+    "v26_4" to modern("26.4", "26.4.1"),
+    "v26_3" to modern("26.3"),
+    "v26_2" to modern("26.2"),
+    "v26_1" to modern("26.1", "26.1.1", "26.1.2"),
+    "v1_21_11" to modern("1.21.11"),
+    "v1_21_9" to modern("1.21.9", "1.21.10"),
     "v1_19_4" to VersionConfig(
         minecraftVersion = "1.19.4",
         supportedMinecraftVersions = listOf("1.19.4"),
@@ -156,6 +171,7 @@ data class VersionConfig(
     val neoForgeVersion: String? = null,
     val quiltVersion: String? = null,
     val ornitheVersion: String? = null,
+    val modern: Boolean = false,
 )
 
 subprojects {
@@ -250,6 +266,11 @@ fun Project.configureVersionSpecificModule() {
         inputs.property("minecraft_max", config.supportedMinecraftVersions.last())
         inputs.property("java_version", config.javaVersion.majorVersion)
         inputs.property("fabric_loader", config.fabricLoaderVersion)
+        inputs.property("lan_screen", when (versionKey) {
+            "v26_2" -> "MultiplayerOptionsScreen"
+            "v26_3", "v26_4" -> "WorldOptionsScreen"
+            else -> "ShareToLanScreen"
+        })
 
         filesMatching(listOf("pack.mcmeta", "mcmod.info", "fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml", "${modId}.mixins.json")) {
             expand(inputs.properties)
@@ -265,7 +286,12 @@ fun Project.configureVersionSpecificModule() {
         "ornithe" -> configureOrnitheModule(versionKey, config)
     }
     if (loader != "common") {
-        collectMods.configure { from(tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }) }
+        val production = if (config.minecraftVersion.startsWith("26.")) {
+            tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+        } else {
+            tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+        }
+        collectMods.configure { from(production) }
     }
 }
 
@@ -288,6 +314,7 @@ fun Project.configureCommonVersionModule(versionKey: String, config: VersionConf
 
     unimined.minecraft {
         version(config.minecraftVersion)
+        if (config.modern) side("client")
 
         mappings {
             when (config.mappings.provider) {
@@ -327,7 +354,17 @@ fun Project.configureCommonVersionModule(versionKey: String, config: VersionConf
 
     sourceSets {
         main {
-            if (config.mappings.provider == "mojmap") {
+            if (config.modern) {
+                java.srcDir("../modern/src/main/java")
+                resources.srcDir("../modern/src/main/resources")
+                if (versionKey != "v1_21_9") java.srcDir("../modern/permissions")
+                if (versionKey in listOf("v1_21_11", "v26_1", "v26_2")) java.srcDir("../modern/util")
+                if (versionKey in listOf("v1_21_9", "v1_21_11", "v26_1")) java.srcDir("../modern/share")
+                if (versionKey == "v26_4") java.srcDir("../v26_3/src/main/java")
+                tasks.processResources {
+                    from("../v1_21_6/src/main/resources") { include("assets/lan_properties/icon.png") }
+                }
+            } else if (config.mappings.provider == "mojmap") {
                 java.srcDir("../classic/src/main/java")
                 if (versionKey !in listOf("v1_19_4", "v1_20")) java.srcDir("../classic/list")
                 if (versionKey == "v1_19_4") {
@@ -352,7 +389,8 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
 
     val shadowBundle: Configuration by configurations.creating
     val isLegacyFabric = isLegacyVersion(config.minecraftVersion)
-    if (versionKey == "v1_19_4") {
+    val remap = !config.minecraftVersion.startsWith("26.")
+    if (config.modern || versionKey == "v1_19_4") {
         sourceSets.main {
             java.srcDir("../v1_21_6/src/main/java")
             resources.srcDir("../modern/src/main/resources")
@@ -361,6 +399,7 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
 
     unimined.minecraft {
         version(config.minecraftVersion)
+        if (config.modern) side("client")
 
         if (isLegacyFabric) {
             legacyFabric {
@@ -385,7 +424,7 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
             }
         }
 
-        defaultRemapJar = true
+        defaultRemapJar = remap
     }
 
     repositories {
@@ -399,7 +438,11 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
         shadowBundle(project(":common-$versionKey"))
     }
 
-    val output = tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+    val output = if (remap) {
+        tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+    } else {
+        tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    }
     publishMods.modrinth("modrinth-fabric-$versionKey") {
         version = "${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
         minecraftVersions.addAll(config.supportedMinecraftVersions)
@@ -438,6 +481,14 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
     }
 
     configureShadowJar(shadowBundle)
+    if (!remap) {
+        tasks.named<ShadowJar>("shadowJar") {
+            archiveFileName.set("${base.archivesName.get()}.jar")
+        }
+        tasks.jar { archiveClassifier.set("dev") }
+        tasks.build { dependsOn(tasks.named("shadowJar")) }
+        return
+    }
     tasks.named<RemapJarTask>("remapJar") {
         dependsOn(tasks.named<ShadowJar>("shadowJar"))
         asJar {

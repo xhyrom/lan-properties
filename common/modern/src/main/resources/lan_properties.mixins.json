@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.xhyrom.lanprops.common.mixin",
+  "compatibilityLevel": "JAVA_${java_version}",
+  "injectors": { "defaultRequire": 1 },
+  "client": [
+    "SettingsAccessor",
+    "IntegratedServerMixin",
+    "MinecraftServerMixin",
+    "PlayerListMixin",
+    "PermissionMixin",
+    "${lan_screen}Mixin",
+    "UUIDUtilMixin"
+  ]
+}
