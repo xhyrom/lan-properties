@@ -96,7 +96,8 @@ public final class PropertiesScreen extends Screen {
         input.setValue(value);
         input.setResponder(text -> {
             boolean valid = !NUMBERS.contains(key) || PropertyValues.validNumber(key, text, int.class);
-            if (valid) pending.setProperty(key, text);
+            // A rejected number falls back to the old value, not to its last valid prefix.
+            pending.setProperty(key, valid ? text : value);
             input.setTextColor(valid ? 0xFFE0E0E0 : 0xFFFF5555);
         });
         return input;
@@ -104,6 +105,8 @@ public final class PropertiesScreen extends Screen {
 
     @Override
     protected void repositionElements() {
+        // setMaxHeight clamps to the current content height, which is zero until the rows are arranged.
+        scroll.arrangeElements();
         scroll.setMaxHeight(layout.getContentHeight());
         layout.arrangeElements();
     }

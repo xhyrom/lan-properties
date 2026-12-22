@@ -1,5 +1,6 @@
 package dev.xhyrom.lanprops.common.mixin;
 
+import dev.xhyrom.lanprops.common.AbstractLanPropertiesClient;
 import dev.xhyrom.lanprops.common.LanServer;
 import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.server.dedicated.DedicatedServerProperties;
@@ -13,6 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Properties;
 
@@ -41,6 +43,8 @@ public abstract class IntegratedServerMixin implements LanServer {
             values.setProperty("max-players", "8");
             values.setProperty("op-permission-level", "2");
             values.setProperty("pause-when-empty-seconds", "0");
+            // On by default since 26.3, which would turn away every LAN guest.
+            values.setProperty("white-list", "false");
         }
         lan_properties$settings.update(previous -> new DedicatedServerProperties(values));
     }
@@ -66,6 +70,14 @@ public abstract class IntegratedServerMixin implements LanServer {
         if (!"A Minecraft Server".equals(config.motd.get())) server.setMotd(config.motd.get());
         server.setPlayerIdleTimeout(config.playerIdleTimeout.get());
         server.setEnforceWhitelist(config.enforceWhitelist.get());
+        if (config.whiteList.get()) {
+            // Only dedicated servers read whitelist.json, and /whitelist does not exist in LAN worlds.
+            try {
+                server.getPlayerList().getWhiteList().load();
+            } catch (IOException e) {
+                AbstractLanPropertiesClient.LOGGER.warn(e, "Failed to load whitelist.json");
+            }
+        }
         server.setUsingWhitelist(config.whiteList.get());
     }
 
