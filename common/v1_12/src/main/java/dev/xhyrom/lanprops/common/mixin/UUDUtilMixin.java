@@ -15,10 +15,11 @@ import java.util.UUID;
 public class UUDUtilMixin {
     @Inject(method = "getOfflineUUID", at = @At("HEAD"), cancellable = true)
     private static void createOfflinePlayerUUID(String name, CallbackInfoReturnable<UUID> cir) {
-        if (Minecraft.getMinecraft().getIntegratedServer() == null)
-            return;
-
-        if (!((CustomIntegratedServer) Minecraft.getMinecraft().getIntegratedServer()).lan_properties$customProperties().lan_properties$hybridMode())
+        Minecraft client = Minecraft.getMinecraft();
+        if (client == null || client.getIntegratedServer() == null) return;
+        CustomIntegratedServer server = (CustomIntegratedServer) client.getIntegratedServer();
+        if (server.lan_properties$customProperties().lan_properties$onlineMode()
+                || !server.lan_properties$customProperties().lan_properties$hybridMode())
             return;
 
         final UUID uuid = HybridMode.onlinePlayerUuid(name);

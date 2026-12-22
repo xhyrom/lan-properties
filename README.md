@@ -25,7 +25,16 @@ LAN Properties is a mod that gives you access to all server.properties settings 
 
 ## How do I use it?
 
-Simply install the mod and click "Open to LAN" as normal. There will be a configuration button that lets you customize all server settings.
+Install the mod on the client hosting the world. Open **Open to LAN** and click **Properties**. In Minecraft 26.2 the button is in **Multiplayer Options**, and from 26.3 it is in **World Options**. Each world has its own `server.properties` in its save folder. Close the editor to save, then share the world. Some settings take effect the next time you load the world.
+
+### Minecraft versions
+
+- **Fabric:** 1.19.4, 1.20–1.20.6, 1.21–1.21.11, 25w14craftmine, 26.1–26.4.1.
+- **Forge:** 1.12–1.12.2, 1.20–1.20.4, 1.21–1.21.8.
+- **NeoForge:** 1.20.2–1.20.4, 1.21–1.21.8.
+- **Quilt:** 1.20–1.20.6, 1.21–1.21.8.
+
+Choose the jar whose version range includes your game. Fabric builds need Fabric API; those for 1.21.9 and newer also require Fabric Loader 0.20.1 or later. Minecraft 26.x uses Java 25.
 
 ### Hybrid Mode
 
@@ -37,3 +46,15 @@ When `online-mode` is disabled but `hybrid-mode` is enabled, the server attempts
 - **If the session servers are unreachable or the username does not belong to a valid account** → The server falls back to using an offline UUID.
 
 This ensures that premium (online) players always keep their correct UUID, while still allowing offline players to join when needed.
+
+## Building
+
+Run the Gradle wrapper with JDK 21. Gradle selects the compilation toolchain for each target (8, 17, 21 or 25). Build a single version group to avoid downloading every loader:
+
+```sh
+./gradlew -Ptargets=v26_4 build collectMods
+./gradlew -Ptargets=v1_19_4,v1_21_9,v1_21_11 -Ploaders=fabric build collectMods
+./gradlew -Ptargets=v1_12 -Ploaders=forge build collectMods
+```
+
+`settings.gradle.kts` lists the target keys and loaders. Omit both filters to build the full matrix. `collectMods` replaces `build/distributions/` with the installable jars from the selected targets and checks their mixin resources.

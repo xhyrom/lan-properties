@@ -6,6 +6,10 @@ on:
 jobs:
   gradle:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [v1_12, v1_19_4, v1_20, v1_20_3, v1_21, v25w14craftmine, v1_21_6, v1_21_9, v1_21_11, v26_1, v26_2, v26_3, v26_4]
     steps:
       - name: Checkout source
         uses: actions/checkout@v4.1.1
@@ -14,19 +18,21 @@ jobs:
         uses: actions/setup-java@v4.0.0
         with:
           distribution: temurin
-          java-version: 17
+          java-version: |
+            8
+            17
+            25
+            21
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Execute Gradle build
-        run: ./gradlew build
+        run: ./gradlew -Ptargets=${{ matrix.target }} build collectMods
 
       - name: Upload built mod JAR
         uses: actions/upload-artifact@v4.3.0
         with:
-          name: mod-jar
-          path: |
-            fabric/build/libs/*.jar
-            forge/build/libs/*.jar
-            ornithe/build/libs/*.jar
+          name: lan-properties-${{ matrix.target }}
+          path: build/distributions/*.jar
+          if-no-files-found: error

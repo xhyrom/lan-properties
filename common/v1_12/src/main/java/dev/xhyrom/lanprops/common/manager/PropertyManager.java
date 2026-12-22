@@ -14,7 +14,7 @@ import java.util.HashMap;
 import java.util.Properties;
 
 public class PropertyManager implements CustomDedicatedServerProperties, CustomSettings {
-    private static final HashMap<String, Class<?>> keys = new HashMap<>();
+    private final HashMap<String, Class<?>> keys = new HashMap<>();
 
     private static final Logger LOGGER = LogManager.getLogger();
     private final Properties serverProperties = new Properties();
@@ -44,10 +44,8 @@ public class PropertyManager implements CustomDedicatedServerProperties, CustomS
             LOGGER.warn("{} does not exist", p_i46372_1);
             this.saveProperties();
         }
-
+        getBooleanProperty("hybrid-mode", true);
     }
-
-    public final boolean lan_properties$hybridMode = this.getBooleanProperty("hybrid-mode", true);
 
     public @NotNull Properties lan_properties$properties() {
         return this.serverProperties;
@@ -66,7 +64,7 @@ public class PropertyManager implements CustomDedicatedServerProperties, CustomS
     }
 
     public boolean lan_properties$allowFlight() {
-        return this.getBooleanProperty("allow-flight", false);
+        return this.getBooleanProperty("allow-flight", true);
     }
 
     public String lan_properties$motd() {
@@ -86,7 +84,7 @@ public class PropertyManager implements CustomDedicatedServerProperties, CustomS
     }
 
     public boolean lan_properties$hybridMode() {
-        return this.getBooleanProperty("hybrid-mode", this.lan_properties$hybridMode);
+        return this.getBooleanProperty("hybrid-mode", true);
     }
 
     public void saveProperties() {
@@ -174,4 +172,3 @@ public class PropertyManager implements CustomDedicatedServerProperties, CustomS
         return keys;
     }
 }
-

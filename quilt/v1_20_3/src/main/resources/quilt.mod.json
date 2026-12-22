@@ -19,7 +19,7 @@
     },
     "intermediate_mappings": "net.fabricmc:intermediary",
     "entrypoints": {
-      "init": "dev.xhyrom.lanprops.LanPropertiesClientQuilt"
+      "main": "dev.xhyrom.lanprops.LanPropertiesClientQuilt"
     },
     "depends": [
       {
@@ -28,7 +28,7 @@
       },
       {
         "id": "minecraft",
-        "versions": ">=1.20.3 <1.21"
+        "versions": {"all": [">=1.20.3", "<1.21"]}
       }
     ]
   },

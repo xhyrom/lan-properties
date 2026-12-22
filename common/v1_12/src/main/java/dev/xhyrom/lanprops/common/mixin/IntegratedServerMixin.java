@@ -12,7 +12,6 @@ import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.management.PlayerProfileCache;
 import net.minecraft.util.datafix.DataFixer;
 import net.minecraft.util.math.MathHelper;
-import net.minecraft.world.EnumDifficulty;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldSettings;
 import org.apache.logging.log4j.Logger;
@@ -66,15 +65,11 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         this.setCanSpawnAnimals(this.lan_properties$settings.getBooleanProperty("spawn-animals", true));
         this.setCanSpawnNPCs(this.lan_properties$settings.getBooleanProperty("spawn-npcs", true));
         this.setAllowPvp(this.lan_properties$settings.getBooleanProperty("pvp", true));
-        this.setAllowFlight(this.lan_properties$settings.getBooleanProperty("allow-flight", false));
+        this.setAllowFlight(this.lan_properties$settings.getBooleanProperty("allow-flight", true));
         this.setResourcePack(this.lan_properties$settings.getStringProperty("resource-pack", ""), this.lan_properties$loadResourcePackSHA());
-        this.setMOTD(this.lan_properties$settings.getStringProperty("motd", "A Minecraft Server"));
+        String motd = this.lan_properties$settings.getStringProperty("motd", "A Minecraft Server");
+        if (!"A Minecraft Server".equals(motd)) this.setMOTD(motd);
         this.setPlayerIdleTimeout(this.lan_properties$settings.getIntProperty("player-idle-timeout", 0));
-        if (this.lan_properties$settings.getIntProperty("difficulty", 1) < 0) {
-            this.lan_properties$settings.setProperty("difficulty", 0);
-        } else if (this.lan_properties$settings.getIntProperty("difficulty", 1) > 3) {
-            this.lan_properties$settings.setProperty("difficulty", 3);
-        }
         this.setBuildLimit(this.lan_properties$settings.getIntProperty("max-build-height", 256));
         this.setBuildLimit((this.getBuildLimit() + 8) / 16 * 16);
         this.setBuildLimit(MathHelper.clamp(this.getBuildLimit(), 64, 256));
@@ -134,16 +129,8 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         this.lan_properties$settings.saveProperties();
     }
 
-    public EnumDifficulty getDifficulty() {
-        return EnumDifficulty.byId(this.lan_properties$settings.getIntProperty("difficulty", EnumDifficulty.NORMAL.getId()));
-    }
-
     public boolean isServerInOnlineMode() {
         return this.lan_properties$settings.lan_properties$onlineMode();
-    }
-
-    public boolean isHardcore() {
-        return this.lan_properties$settings.getBooleanProperty("hardcore", false);
     }
 
     public boolean getAllowNether() {
@@ -163,7 +150,7 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
     }
 
     public boolean isCommandBlockEnabled() {
-        return this.lan_properties$settings.getBooleanProperty("enable-command-block", false);
+        return this.lan_properties$settings.getBooleanProperty("enable-command-block", true);
     }
 
     public int getSpawnProtectionSize() {

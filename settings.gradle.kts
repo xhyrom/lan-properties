@@ -39,11 +39,15 @@ val supported = mapOf(
     "v1_21" to listOf("common", "fabric", "forge", "neoforge", "quilt"),
     "v1_20_3" to listOf("common", "fabric", "forge", "neoforge", "quilt"),
     "v1_20" to listOf("common", "fabric", "forge", "neoforge", "quilt"),
-    "v1_12" to listOf("common", "fabric", "forge", "ornithe"),
+    "v1_19_4" to listOf("common", "fabric"),
+    "v1_12" to listOf("common", "forge"),
 )
 
-supported.forEach { (version, loaders) ->
-    loaders.forEach { loader ->
+val targets = providers.gradleProperty("targets").orNull?.split(",") ?: supported.keys
+val platforms = providers.gradleProperty("loaders").orNull?.split(",")
+targets.forEach { version ->
+    val loaders = supported.getValue(version)
+    loaders.filter { platforms == null || it == "common" || it in platforms }.forEach { loader ->
         include("$loader-$version")
         project(":$loader-$version").projectDir = file("$loader/$version")
     }
