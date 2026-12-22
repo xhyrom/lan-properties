@@ -2,6 +2,7 @@ name: Run Gradle Build
 on:
   - push
   - pull_request
+  - workflow_dispatch
 
 jobs:
   gradle:
@@ -36,3 +37,68 @@ jobs:
           name: lan-properties-${{ matrix.target }}
           path: build/distributions/*.jar
           if-no-files-found: error
+
+  e2e:
+    needs: gradle
+    if: github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: v1_19_4, loader: fabric, minecraft: '1.19.4' }
+          - { target: v1_20, loader: fabric, minecraft: '1.20.1' }
+          - { target: v1_20_3, loader: fabric, minecraft: '1.20.4' }
+          - { target: v1_21, loader: fabric, minecraft: '1.21.1' }
+          - { target: v1_21_6, loader: fabric, minecraft: '1.21.8' }
+          - { target: v1_21_9, loader: fabric, minecraft: '1.21.10' }
+          - { target: v1_21_11, loader: fabric, minecraft: '1.21.11' }
+          - { target: v26_1, loader: fabric, minecraft: '26.1.2' }
+          - { target: v26_2, loader: fabric, minecraft: '26.2' }
+          - { target: v26_3, loader: fabric, minecraft: '26.3' }
+          - { target: v26_4, loader: fabric, minecraft: '26.4.1' }
+          - { target: v1_12, loader: forge, minecraft: '1.12.2' }
+          - { target: v1_20, loader: forge, minecraft: '1.20.1' }
+          - { target: v1_21, loader: forge, minecraft: '1.21.1' }
+          - { target: v1_21, loader: neoforge, minecraft: '1.21.1' }
+          - { target: v1_21_6, loader: neoforge, minecraft: '1.21.8' }
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4.1.1
+
+      - name: Download built mod JAR
+        uses: actions/download-artifact@v4
+        with:
+          name: lan-properties-${{ matrix.target }}
+          path: build/distributions
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            17
+            21
+            25
+
+      - name: Install display tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xdotool imagemagick libgl1-mesa-dri x11-xserver-utils
+
+      - name: Play LAN scenario
+        timeout-minutes: 30
+        run: python3 e2e/run.py --loader ${{ matrix.loader }} --minecraft ${{ matrix.minecraft }} --jar build/distributions
+
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-${{ matrix.loader }}-${{ matrix.minecraft }}
+          path: |
+            build/e2e/screenshots/
+            build/e2e/logs/
+            build/e2e/players/*/logs/
+            build/e2e/players/*/crash-reports/
