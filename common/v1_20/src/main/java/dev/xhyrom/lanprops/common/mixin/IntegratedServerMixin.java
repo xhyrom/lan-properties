@@ -67,6 +67,7 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         if (!"A Minecraft Server".equals(motd)) this.setMotd(motd);
         super.setPlayerIdleTimeout(dedicatedServerProperties.lan_properties$playerIdleTimeout());
         this.setEnforceWhitelist(dedicatedServerProperties.lan_properties$enforceWhitelist());
+        dev.xhyrom.lanprops.common.PlayerLimits.applyWhitelist(this.getPlayerList(), this.lan_properties$properties());
     }
 
     @Inject(method = "publishServer", at = @At("HEAD"))

@@ -9,7 +9,7 @@
   },
   "mixins": [
     "IntegratedServerMixin",
-    "ShareToLanScreenMixin",
-    "UUDUtilMixin"
+    "LoginMixin",
+    "ShareToLanScreenMixin"
   ]
 }

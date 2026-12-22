@@ -25,6 +25,7 @@ public final class PropertyEditor {
             values.setProperty("allow-flight", "true");
             values.setProperty("enable-command-block", "true");
             values.setProperty("enforce-secure-profile", "false");
+            values.setProperty("max-players", "8");
             values.setProperty("op-permission-level", "2");
             values.setProperty("pause-when-empty-seconds", "0");
             save(settings);
@@ -52,7 +53,8 @@ public final class PropertyEditor {
         input.setValue(initial);
         input.setResponder(text -> {
             boolean valid = (type != int.class && type != long.class) || PropertyValues.validNumber(key, text, type);
-            if (valid) values.setProperty(key, text);
+            // A rejected number falls back to the old value, not to its last valid prefix.
+            values.setProperty(key, valid ? text : initial);
             input.setTextColor(valid ? 0xFFE0E0E0 : 0xFFFF5555);
         });
         return input;

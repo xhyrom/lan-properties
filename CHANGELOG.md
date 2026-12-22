@@ -8,6 +8,9 @@
 - Fixed invalid numeric input crashing the editor and stopped logging property values while typing.
 - Kept singleplayer behaviour (flying, player limit, operator level, chat keys, world name) for new worlds.
 - Fixed hardcore and difficulty being overridden on 1.12.2, and buttons hidden behind the list on 1.19.4–1.20.2.
+- Made `max-players` and `white-list` work on 1.19.4–1.21.8. The whitelist is read from `whitelist.json` in the game directory.
+- Fixed hybrid mode, `server-port` and the server list `motd` on 1.12.2.
+- An invalid number in the editor now keeps the previous value.
 - Corrected loader metadata and restored Forge, NeoForge and Quilt builds for 1.20.4.
 
 ## 1.0.1
