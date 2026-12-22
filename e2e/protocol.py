@@ -111,6 +111,9 @@ def login(port, name):
             if packet == 1:
                 return "online", None
             if packet == 2:
+                if protocol == 340:
+                    # Let Forge 1.12.2 install its play handler before closing the probe.
+                    connection.receive()
                 return "accepted", uuid.UUID(bytes=data[:16]) if protocol >= 735 else uuid.UUID(take_string(data)[0])
             if packet == 3:
                 connection.compressed = True
