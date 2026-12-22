@@ -366,6 +366,7 @@ fun Project.configureCommonVersionModule(versionKey: String, config: VersionConf
                 }
             } else if (config.mappings.provider == "mojmap") {
                 java.srcDir("../classic/src/main/java")
+                if (versionKey != "v25w14craftmine") java.srcDir("../classic/players")
                 if (versionKey !in listOf("v1_19_4", "v1_20")) java.srcDir("../classic/list")
                 if (versionKey == "v1_19_4") {
                     val shared = file("../v1_20/src/main/java")

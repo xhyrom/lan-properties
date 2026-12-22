@@ -45,6 +45,7 @@ public class PropertyManager implements CustomDedicatedServerProperties, CustomS
             this.saveProperties();
         }
         getBooleanProperty("hybrid-mode", true);
+        getIntProperty("server-port", 25565);
     }
 
     public @NotNull Properties lan_properties$properties() {

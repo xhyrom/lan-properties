@@ -10,6 +10,7 @@
   "mixins": [
     "DedicatedServerPropertiesMixin",
     "IntegratedServerMixin",
+    "PlayerListMixin",
     "SettingsMixin",
     "ShareToLanScreenMixin",
     "UUDUtilMixin"

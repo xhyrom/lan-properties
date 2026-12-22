@@ -30,6 +30,11 @@ public class PropertiesList extends ContainerObjectSelectionList<PropertiesList.
         return 320;
     }
 
+    // Overrides vanilla up to 1.20.6, where the default would cover the fields. Newer lists follow the row width.
+    protected int getScrollbarPosition() {
+        return this.width / 2 + 165;
+    }
+
     public class Entry extends ContainerObjectSelectionList.Entry<Entry> {
         private final Component label;
         private final AbstractWidget widget;

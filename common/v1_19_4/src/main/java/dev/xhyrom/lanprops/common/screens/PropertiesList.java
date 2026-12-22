@@ -27,7 +27,7 @@ public class PropertiesList extends ContainerObjectSelectionList<PropertiesList.
 
     @Override
     protected int getScrollbarPosition() {
-        return super.getScrollbarPosition() + 15;
+        return this.width / 2 + 160;
     }
 
     @Override

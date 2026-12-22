@@ -121,6 +121,7 @@ public class PropertiesList extends GuiListExtended {
         private int currentEnumIndex;
 
         private final BiConsumer<Object, String> callback;
+        private final String initialValue;
         private static final int PADDING = 160;
 
         public PropertyEntry(PropertiesList parent, String propertyKey, Class<?> type) throws IllegalAccessException {
@@ -131,6 +132,7 @@ public class PropertiesList extends GuiListExtended {
 
             final Properties properties = serverProperties.lan_properties$properties();
             final String currentValue = (String) properties.get(propertyKey);
+            this.initialValue = currentValue;
 
             this.callback = (raw, serialized) -> {
                 properties.put(propertyKey, serialized);
@@ -263,6 +265,8 @@ public class PropertiesList extends GuiListExtended {
                     this.callback.accept(val, text);
                     this.textField.setTextColor(0xE0E0E0); // Normal text color
                 } catch (NumberFormatException e) {
+                    // Fall back to the old value, not to the last valid prefix.
+                    this.callback.accept(null, this.initialValue);
                     this.textField.setTextColor(0xFF5555); // Red for error
                 }
             } else if (this.propertyType == long.class) {
@@ -271,6 +275,7 @@ public class PropertiesList extends GuiListExtended {
                     this.callback.accept(val, text);
                     this.textField.setTextColor(0xE0E0E0);
                 } catch (NumberFormatException e) {
+                    this.callback.accept(null, this.initialValue);
                     this.textField.setTextColor(0xFF5555);
                 }
             } else { // String

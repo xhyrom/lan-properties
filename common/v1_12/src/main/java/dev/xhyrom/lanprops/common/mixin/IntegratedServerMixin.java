@@ -10,8 +10,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.integrated.IntegratedServer;
 import net.minecraft.server.management.PlayerProfileCache;
+import net.minecraft.util.HttpUtil;
 import net.minecraft.util.datafix.DataFixer;
 import net.minecraft.util.math.MathHelper;
+import net.minecraft.util.text.TextComponentString;
 import net.minecraft.world.GameType;
 import net.minecraft.world.WorldSettings;
 import org.apache.logging.log4j.Logger;
@@ -22,11 +24,14 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.io.File;
+import java.io.IOException;
 import java.net.Proxy;
+import java.net.ServerSocket;
 import java.nio.file.Path;
 import java.util.regex.Pattern;
 
@@ -68,7 +73,11 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         this.setAllowFlight(this.lan_properties$settings.getBooleanProperty("allow-flight", true));
         this.setResourcePack(this.lan_properties$settings.getStringProperty("resource-pack", ""), this.lan_properties$loadResourcePackSHA());
         String motd = this.lan_properties$settings.getStringProperty("motd", "A Minecraft Server");
-        if (!"A Minecraft Server".equals(motd)) this.setMOTD(motd);
+        if (!"A Minecraft Server".equals(motd)) {
+            this.setMOTD(motd);
+            // The server list answer keeps the name from startup otherwise.
+            this.getServerStatusResponse().setServerDescription(new TextComponentString(motd));
+        }
         this.setPlayerIdleTimeout(this.lan_properties$settings.getIntProperty("player-idle-timeout", 0));
         this.setBuildLimit(this.lan_properties$settings.getIntProperty("max-build-height", 256));
         this.setBuildLimit((this.getBuildLimit() + 8) / 16 * 16);
@@ -108,8 +117,20 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
 
     @Inject(method = "shareToLAN", at = @At("HEAD"))
     public void onPublishServer(GameType type, boolean allowCheats, CallbackInfoReturnable<String> cir) {
-        this.lan_properties$customProperties().lan_properties$serverPort(this.lan_properties$settings.lan_properties$serverPort());
         this.lan_properties$updateSettings();
+    }
+
+    @Redirect(method = "shareToLAN", at = @At(value = "INVOKE", target = "Lnet/minecraft/util/HttpUtil;getSuitableLanPort()I"))
+    private int lan_properties$port() throws IOException {
+        int port = this.lan_properties$settings.lan_properties$serverPort();
+        if (port >= 1024 && port <= 65535) {
+            try (ServerSocket ignored = new ServerSocket(port)) {
+                return port;
+            } catch (IOException ignored) {
+                // Taken: fall back to a random port like vanilla.
+            }
+        }
+        return HttpUtil.getSuitableLanPort();
     }
 
     public @NotNull CustomDedicatedServerProperties lan_properties$customProperties() {

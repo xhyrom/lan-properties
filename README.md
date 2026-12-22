@@ -27,6 +27,8 @@ LAN Properties is a mod that gives you access to all server.properties settings 
 
 Install the mod on the client hosting the world. Open **Open to LAN** and click **Properties**. In Minecraft 26.2 the button is in **Multiplayer Options**, and from 26.3 it is in **World Options**. Each world has its own `server.properties` in its save folder. Close the editor to save, then share the world. Some settings take effect the next time you load the world.
 
+`white-list` lets in only the players listed in `whitelist.json` in the game directory, in the same format a dedicated server uses. The host can always join.
+
 ### Minecraft versions
 
 - **Fabric:** 1.19.4, 1.20–1.20.6, 1.21–1.21.11, 25w14craftmine, 26.1–26.4.1.
