@@ -60,3 +60,5 @@ Run the Gradle wrapper with JDK 21. Gradle selects the compilation toolchain for
 ```
 
 `settings.gradle.kts` lists the target keys and loaders. Omit both filters to build the full matrix. `collectMods` replaces `build/distributions/` with the installable jars from the selected targets and checks their mixin resources.
+
+See the [end-to-end test](e2e/README.md) to run a real LAN host and guest on a private display.
