@@ -2,11 +2,13 @@
 
 ## 1.1.0
 
-- Added a Fabric build for Minecraft 1.19.4.
+- Added Fabric builds for Minecraft 1.19.4, 1.21.9–1.21.11 and 26.1–26.4.1.
+- Moved the Properties button to Multiplayer Options in 26.2 and World Options in 26.3+.
 - Fixed the missing Mixin bootstrap when running Forge 1.12.2 without other mods.
 - Preserved world difficulty and refreshed parsed server properties when closing the editor on older releases.
 - Fixed invalid numeric input crashing the editor and stopped logging property values while typing.
 - Kept singleplayer behaviour (flying, player limit, operator level, chat keys, world name) for new worlds.
+- Fixed `white-list` locking the host out on 1.21.9+, and hid settings that have no effect there.
 - Fixed hardcore and difficulty being overridden on 1.12.2, and buttons hidden behind the list on 1.19.4–1.20.2.
 - Corrected loader metadata and restored Forge, NeoForge and Quilt builds for 1.20.4.
 
