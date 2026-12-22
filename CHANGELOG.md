@@ -4,6 +4,7 @@
 
 - Added Fabric builds for Minecraft 1.19.4, 1.21.9–1.21.11 and 26.1–26.4.1.
 - Moved the Properties button to Multiplayer Options in 26.2 and World Options in 26.3+.
+- Applied `server-port` immediately on 26.2+ and preserved ports typed directly in the LAN screen.
 - Fixed the missing Mixin bootstrap when running Forge 1.12.2 without other mods.
 - Preserved world difficulty and refreshed parsed server properties when closing the editor on older releases.
 - Fixed invalid numeric input crashing the editor and stopped logging property values while typing.
