@@ -18,6 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 
 @Mixin(NetHandlerLoginServer.class)
 public abstract class LoginMixin {
@@ -40,5 +41,13 @@ public abstract class LoginMixin {
     private void lan_properties$hybrid(GameProfile original, CallbackInfoReturnable<GameProfile> cir) {
         UUID uuid = this.lan_properties$onlineUuid;
         if (uuid != null) cir.setReturnValue(new GameProfile(uuid, original.getName()));
+    }
+
+    // Forge switches the connection to PLAY right after this. If the network thread is still busy,
+    // the queued login answer can no longer be encoded and the player gets disconnected.
+    @Inject(method = "tryAcceptPlayer", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/management/PlayerList;getPlayerByUUID(Ljava/util/UUID;)Lnet/minecraft/entity/player/EntityPlayerMP;"))
+    private void lan_properties$flushLogin(CallbackInfo ci) {
+        if (this.networkManager.isLocalChannel() || !(this.server instanceof CustomIntegratedServer)) return;
+        ((NetworkManagerAccessor) this.networkManager).lan_properties$channel().eventLoop().submit(() -> {}).awaitUninterruptibly(5, TimeUnit.SECONDS);
     }
 }
