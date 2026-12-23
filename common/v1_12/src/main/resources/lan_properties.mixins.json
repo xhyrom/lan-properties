@@ -10,6 +10,7 @@
   "mixins": [
     "IntegratedServerMixin",
     "LoginMixin",
+    "NetworkManagerAccessor",
     "ShareToLanScreenMixin"
   ]
 }
