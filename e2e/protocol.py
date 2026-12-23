@@ -3,6 +3,7 @@ import hashlib
 import json
 import socket
 import struct
+import time
 import uuid
 import zlib
 
@@ -96,6 +97,18 @@ def status(port):
 def login(port, name):
     """("accepted", uuid), ("kicked", reason) or ("online", None) if the server wants to authenticate."""
     protocol = status(port)["version"]["protocol"]
+    for _ in range(4 if protocol == 340 else 0):
+        try:
+            return _login(port, protocol, name)
+        except ConnectionError:
+            # Forge 1.12.2 may switch the connection to play before the login answer is written,
+            # which drops the client. That race is Forge's own, so only a repeated failure counts.
+            print(f"  retrying the login of {name}: Forge dropped the connection", flush=True)
+            time.sleep(2)
+    return _login(port, protocol, name)
+
+
+def _login(port, protocol, name):
     body = string(name)
     if protocol >= 764:  # 1.20.2
         body += offline_uuid(name).bytes
