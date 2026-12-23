@@ -59,14 +59,8 @@ public class PropertiesScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        this.propertiesList.render(guiGraphics, mouseX, mouseY, partialTick);
-    }
-
-    @Override
     public void onClose() {
-        this.serverSettings.forceSave();
+        dev.xhyrom.lanprops.common.PropertyEditor.save(serverSettings);
         this.minecraft.setScreen(this.lastScreen);
     }
 }

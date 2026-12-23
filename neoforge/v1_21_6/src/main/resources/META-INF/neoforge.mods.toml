@@ -1,3 +1,5 @@
+modLoader="javafml"
+loaderVersion="[4,)"
 license="Apache-2.0"
 issueTrackerURL="https://github.com/xhyrom/lan-properties/issues"
 
@@ -15,13 +17,13 @@ config="${mod_id}.mixins.json"
 [[dependencies.${mod_id}]]
 modId="neoforge"
 type="required"
-versionRange="[21.1.200,)"
+versionRange="[21.6,21.9)"
 ordering="NONE"
 side="BOTH"
 
 [[dependencies.${mod_id}]]
 modId="minecraft"
 type="required"
-versionRange="[1.21.6,)"
+versionRange="[1.21.6,1.21.9)"
 ordering="NONE"
 side="BOTH"

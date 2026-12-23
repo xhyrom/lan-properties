@@ -48,8 +48,7 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
     @Inject(method = "<init>", at = @At("RETURN"))
     public void onInit(Thread thread, Minecraft minecraft, LevelStorageSource.LevelStorageAccess levelStorageAccess, PackRepository packRepository, WorldStem worldStem, Services services, ChunkProgressListenerFactory chunkProgressListenerFactory, CallbackInfo ci) {
         this.lan_properties$propertiesPath = levelStorageAccess.getDimensionPath(Level.OVERWORLD).resolve("server.properties");
-        this.lan_properties$settings = new DedicatedServerSettings(this.lan_properties$propertiesPath);
-        this.lan_properties$settings.forceSave();
+        this.lan_properties$settings = dev.xhyrom.lanprops.common.PropertyEditor.load(this.lan_properties$propertiesPath);
     }
 
     @Inject(method = "initServer", at = @At("RETURN"))
@@ -64,13 +63,15 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         this.setPreventProxyConnections(dedicatedServerProperties.lan_properties$preventProxyConnections());
         this.setPvpAllowed(dedicatedServerProperties.lan_properties$pvp());
         this.setFlightAllowed(dedicatedServerProperties.lan_properties$allowFlight());
-        this.setMotd(dedicatedServerProperties.lan_properties$motd());
+        String motd = dedicatedServerProperties.lan_properties$motd();
+        if (!"A Minecraft Server".equals(motd)) this.setMotd(motd);
         super.setPlayerIdleTimeout(dedicatedServerProperties.lan_properties$playerIdleTimeout());
         this.setEnforceWhitelist(dedicatedServerProperties.lan_properties$enforceWhitelist());
+        dev.xhyrom.lanprops.common.PlayerLimits.applyWhitelist(this.getPlayerList(), this.lan_properties$properties());
     }
 
     @Inject(method = "publishServer", at = @At("HEAD"))
-    public void onPublishServer(@Nullable GameType gameType, boolean bl, int i, CallbackInfoReturnable<Integer> cir) {
+    public void onPublishServer(@Nullable GameType gameType, boolean bl, int i, CallbackInfoReturnable<Boolean> cir) {
         this.lan_properties$customProperties().lan_properties$serverPort(i);
         this.lan_properties$updateSettings();
     }
@@ -101,10 +102,6 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
     @Unique
     public @NotNull CustomDedicatedServerProperties lan_properties$customProperties() {
         return (CustomDedicatedServerProperties) this.lan_properties$settings.getProperties();
-    }
-
-    public void forceDifficulty() {
-        this.setDifficulty(this.lan_properties$properties().difficulty, true);
     }
 
     public boolean isNetherEnabled() {
@@ -165,7 +162,7 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
     }
 
     public boolean logIPs() {
-        return this.lan_properties$properties().logIPs;
+        return Boolean.parseBoolean(lan_properties$customProperties().lan_properties$properties().getProperty("log-ips", "true"));
     }
 
     public boolean enforceSecureProfile() {

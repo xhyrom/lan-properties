@@ -45,8 +45,7 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
     @Inject(method = "<init>", at = @At("RETURN"))
     public void onInit(Thread thread, Minecraft minecraft, LevelStorageSource.LevelStorageAccess levelStorageAccess, Services services, CallbackInfo ci) {
         this.lan_properties$propertiesPath = levelStorageAccess.getLevelDirectory().path().resolve("server.properties");
-        this.lan_properties$settings = new DedicatedServerSettings(this.lan_properties$propertiesPath);
-        this.lan_properties$settings.forceSave();
+        this.lan_properties$settings = dev.xhyrom.lanprops.common.PropertyEditor.load(this.lan_properties$propertiesPath);
     }
 
     @Inject(method = "initServer", at = @At("RETURN"))
@@ -61,7 +60,8 @@ public abstract class IntegratedServerMixin extends MinecraftServer implements C
         this.setPreventProxyConnections(dedicatedServerProperties.lan_properties$preventProxyConnections());
         this.setPvpAllowed(dedicatedServerProperties.lan_properties$pvp());
         this.setFlightAllowed(dedicatedServerProperties.lan_properties$allowFlight());
-        this.setMotd(dedicatedServerProperties.lan_properties$motd());
+        String motd = dedicatedServerProperties.lan_properties$motd();
+        if (!"A Minecraft Server".equals(motd)) this.setMotd(motd);
         super.setPlayerIdleTimeout(this.theGame, dedicatedServerProperties.lan_properties$playerIdleTimeout());
         this.setEnforceWhitelist(dedicatedServerProperties.lan_properties$enforceWhitelist());
     }

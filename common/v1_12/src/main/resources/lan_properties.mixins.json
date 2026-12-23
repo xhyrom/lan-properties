@@ -9,7 +9,8 @@
   },
   "mixins": [
     "IntegratedServerMixin",
-    "ShareToLanScreenMixin",
-    "UUDUtilMixin"
+    "LoginMixin",
+    "NetworkManagerAccessor",
+    "ShareToLanScreenMixin"
   ]
 }

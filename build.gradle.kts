@@ -1,6 +1,8 @@
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+import groovy.json.JsonSlurper
 import xyz.wagyourtail.unimined.api.minecraft.task.RemapJarTask
 import xyz.wagyourtail.unimined.api.unimined
+import java.util.zip.ZipFile
 
 plugins {
     id("java")
@@ -35,7 +37,51 @@ val modrinthOptions = publishMods.modrinthOptions {
 version = modVersion
 group = "dev.xhyrom.lanprops"
 
+val collectMods = tasks.register<Sync>("collectMods") {
+    group = "distribution"
+    description = "Collect the installable jars for the selected Minecraft versions and loaders."
+    into(layout.buildDirectory.dir("distributions"))
+    duplicatesStrategy = DuplicatesStrategy.FAIL
+    doLast {
+        destinationDir.listFiles()!!.forEach { file ->
+            ZipFile(file).use { jar ->
+                fun requireEntry(path: String) = checkNotNull(jar.getEntry(path)) { "$file is missing $path" }
+                val mixins = jar.getInputStream(requireEntry("$modId.mixins.json")).use {
+                    JsonSlurper().parse(it) as Map<*, *>
+                }
+                val pkg = mixins["package"].toString().replace('.', '/')
+                val classes = listOf("client", "mixins").flatMap { mixins[it] as? List<*> ?: emptyList<Any>() }
+                check(classes.isNotEmpty()) { "$file has no mixins" }
+                classes.forEach { requireEntry("$pkg/$it.class") }
+                // NeoForge and Forge 1.21+ run on Mojang names, so they ship no refmap.
+                val officialNames = "_neoforge-" in file.name
+                        || ("_forge-" in file.name && "+1.21" in file.name)
+                if (!officialNames) mixins["refmap"]?.let { requireEntry(it.toString()) }
+                requireEntry("assets/$modId/lang/en_us.json")
+                if (jar.getEntry("mcmod.info") != null) {
+                    requireEntry("org/spongepowered/asm/launch/MixinTweaker.class")
+                }
+            }
+        }
+    }
+}
+
 val versionConfigs = mapOf(
+    "v1_19_4" to VersionConfig(
+        minecraftVersion = "1.19.4",
+        supportedMinecraftVersions = listOf("1.19.4"),
+        javaVersion = JavaVersion.VERSION_17,
+        mappings = MappingsConfig("mojmap"),
+        fabricLoaderVersion = "0.16.14"
+    ),
+    "v1_12" to VersionConfig(
+        minecraftVersion = "1.12.2",
+        supportedMinecraftVersions = listOf("1.12", "1.12.1", "1.12.2"),
+        javaVersion = JavaVersion.VERSION_1_8,
+        mappings = MappingsConfig("mcp", "39-1.12"),
+        fabricLoaderVersion = "0.16.14",
+        forgeVersion = "14.23.5.2847"
+    ),
     "v1_21_6" to VersionConfig(
         minecraftVersion = "1.21.8",
         supportedMinecraftVersions = listOf("1.21.6", "1.21.7", "1.21.8"),
@@ -76,7 +122,10 @@ val versionConfigs = mapOf(
         mappings = MappingsConfig(
             provider = "mojmap"
         ),
-        fabricLoaderVersion = "0.16.14"
+        fabricLoaderVersion = "0.16.14",
+        forgeVersion = "49.2.0",
+        neoForgeVersion = "251",
+        quiltVersion = "0.29.1"
     ),
     "v1_20" to VersionConfig(
         minecraftVersion = "1.20.2",
@@ -156,12 +205,15 @@ fun Project.configureVersionSpecificModule() {
     val loader = parts[0]
     val versionKey = parts[1]
 
-    if (versionKey == "v1_12") {
-        println("Skipping $name: 1.12")
-        return
+    val baseConfig = versionConfigs.getValue(versionKey)
+    // FML changed both the production namespace and descriptor format in 1.20.5.
+    val config = when {
+        versionKey == "v1_20_3" && loader in listOf("forge", "neoforge") ->
+            baseConfig.copy(supportedMinecraftVersions = listOf("1.20.3", "1.20.4"))
+        versionKey == "v1_20" && loader == "neoforge" ->
+            baseConfig.copy(supportedMinecraftVersions = listOf("1.20.2"))
+        else -> baseConfig
     }
-
-    val config = versionConfigs[versionKey] ?: throw GradleException("No config for version: $versionKey")
 
     val loaderVersionMap = mapOf(
         "forge" to config.forgeVersion,
@@ -194,6 +246,10 @@ fun Project.configureVersionSpecificModule() {
         inputs.property("mod_description", modDescription)
         inputs.property("minecraft_version", config.minecraftVersion)
         inputs.property("supported_versions", formatSupportedVersions(config.supportedMinecraftVersions))
+        inputs.property("minecraft_min", config.supportedMinecraftVersions.first())
+        inputs.property("minecraft_max", config.supportedMinecraftVersions.last())
+        inputs.property("java_version", config.javaVersion.majorVersion)
+        inputs.property("fabric_loader", config.fabricLoaderVersion)
 
         filesMatching(listOf("pack.mcmeta", "mcmod.info", "fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml", "${modId}.mixins.json")) {
             expand(inputs.properties)
@@ -201,16 +257,26 @@ fun Project.configureVersionSpecificModule() {
     }
 
     when (loader) {
-        "common" -> configureCommonVersionModule(config)
+        "common" -> configureCommonVersionModule(versionKey, config)
         "fabric" -> configureFabricModule(versionKey, config)
         "forge" -> configureForgeModule(versionKey, config)
         "neoforge" -> configureNeoForgeModule(versionKey, config)
         "quilt" -> configureQuiltModule(versionKey, config)
         "ornithe" -> configureOrnitheModule(versionKey, config)
     }
+    if (loader != "common") {
+        collectMods.configure { from(tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }) }
+    }
 }
 
-fun Project.configureCommonVersionModule(config: VersionConfig) {
+// Gradle can cache the POM-less MCP archive as .jar even for an explicit @zip
+// dependency. Unimined's mcp() filters by extension, so supply the resolved file.
+fun Project.stableMappings(version: String): File {
+    val dependency = dependencies.create("de.oceanlabs.mcp:mcp_stable:$version@zip")
+    return configurations.detachedConfiguration(dependency).singleFile
+}
+
+fun Project.configureCommonVersionModule(versionKey: String, config: VersionConfig) {
     apply(plugin = "xyz.wagyourtail.unimined")
     apply(plugin = "java-library")
 
@@ -227,7 +293,12 @@ fun Project.configureCommonVersionModule(config: VersionConfig) {
             when (config.mappings.provider) {
                 "mcp" -> {
                     searge()
-                    mcp("stable", config.mappings.version!!)
+                    mapping(stableMappings(config.mappings.version!!), "mcp") {
+                        subEntry { _, _ ->
+                            requires("searge")
+                            provides("mcp" to true)
+                        }
+                    }
                 }
                 "mojmap" -> {
                     mojmap()
@@ -243,7 +314,9 @@ fun Project.configureCommonVersionModule(config: VersionConfig) {
         "api"(project(":common"))
         shadowBundle(project(":common"))
 
-        compileOnly("org.spongepowered:mixin:0.7.11-SNAPSHOT")
+        compileOnly(if (config.mappings.provider == "mcp") "org.spongepowered:mixin:0.7.11-SNAPSHOT"
+                    else "net.fabricmc:sponge-mixin:0.16.5+mixin.0.8.7")
+        compileOnly("org.jetbrains:annotations:24.1.0")
     }
 
     tasks.named<ShadowJar>("shadowJar") {
@@ -254,13 +327,18 @@ fun Project.configureCommonVersionModule(config: VersionConfig) {
 
     sourceSets {
         main {
-            java {
-                srcDir("../src/main/java")
-                srcDir("src/main/java")
-            }
-            resources {
-                srcDir("../src/main/resources")
-                srcDir("src/main/resources")
+            if (config.mappings.provider == "mojmap") {
+                java.srcDir("../classic/src/main/java")
+                if (versionKey != "v25w14craftmine") java.srcDir("../classic/players")
+                if (versionKey !in listOf("v1_19_4", "v1_20")) java.srcDir("../classic/list")
+                if (versionKey == "v1_19_4") {
+                    val shared = file("../v1_20/src/main/java")
+                    java.srcDir(shared)
+                    java.exclude {
+                        it.file.startsWith(shared) && it.name in setOf("PropertiesList.java", "PropertiesScreen.java", "IntegratedServerMixin.java")
+                    }
+                    resources.srcDir("../v1_20/src/main/resources")
+                }
             }
         }
     }
@@ -275,6 +353,12 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
 
     val shadowBundle: Configuration by configurations.creating
     val isLegacyFabric = isLegacyVersion(config.minecraftVersion)
+    if (versionKey == "v1_19_4") {
+        sourceSets.main {
+            java.srcDir("../v1_21_6/src/main/java")
+            resources.srcDir("../modern/src/main/resources")
+        }
+    }
 
     unimined.minecraft {
         version(config.minecraftVersion)
@@ -311,24 +395,19 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
 
     dependencies {
         implementation(project(":fabric"))
-        unimined.fabricModule("fabric-resource-loader-v0", "0.132.0+1.21.8")
 
         implementation(project(":common-$versionKey"))
         shadowBundle(project(":common-$versionKey"))
     }
 
+    val output = tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
     publishMods.modrinth("modrinth-fabric-$versionKey") {
         version = "${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
         minecraftVersions.addAll(config.supportedMinecraftVersions)
 
         from(modrinthOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
 
         if (!isLegacyFabric) {
             displayName = "LAN Properties Fabric ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
@@ -351,12 +430,7 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
 
         from(curseforgeOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties Fabric ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("fabric")
@@ -364,6 +438,7 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
         requires("fabric-api")
     }
 
+    configureShadowJar(shadowBundle)
     tasks.named<RemapJarTask>("remapJar") {
         dependsOn(tasks.named<ShadowJar>("shadowJar"))
         asJar {
@@ -376,7 +451,6 @@ fun Project.configureFabricModule(versionKey: String, config: VersionConfig) {
         dependsOn(tasks.named<RemapJarTask>("remapJar"))
     }
 
-    configureShadowJar(shadowBundle)
 }
 
 fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
@@ -399,7 +473,12 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
             when (config.mappings.provider) {
                 "mcp" -> {
                     searge()
-                    mcp("stable", config.mappings.version!!)
+                    mapping(stableMappings(config.mappings.version!!), "mcp") {
+                        subEntry { _, _ ->
+                            requires("searge")
+                            provides("mcp" to true)
+                        }
+                    }
                 }
                 "mojmap" -> {
                     mojmap()
@@ -416,6 +495,11 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
 
         implementation(project(":common-$versionKey"))
         shadowBundle(project(":common-$versionKey"))
+
+        if (versionKey == "v1_12") {
+            // LaunchWrapper loads MixinTweaker from the mod jar before Forge initializes.
+            shadowBundle("org.spongepowered:mixin:0.7.11-SNAPSHOT") { isTransitive = false }
+        }
 
         if (isLegacyVersion) {
             implementation("com.github.LegacyModdingMC.UniMixins:unimixins-all-1.7.10:0.1.20") {
