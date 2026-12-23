@@ -34,6 +34,12 @@ sequenceOf(
 
 
 val supported = mapOf(
+    "v26_4" to listOf("common", "fabric"),
+    "v26_3" to listOf("common", "fabric"),
+    "v26_2" to listOf("common", "fabric"),
+    "v26_1" to listOf("common", "fabric"),
+    "v1_21_11" to listOf("common", "fabric"),
+    "v1_21_9" to listOf("common", "fabric"),
     "v1_21_6" to listOf("common", "fabric", "forge", "neoforge", "quilt"),
     "v25w14craftmine" to listOf("common", "fabric"),
     "v1_21" to listOf("common", "fabric", "forge", "neoforge", "quilt"),
