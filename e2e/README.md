@@ -8,7 +8,7 @@ guest, then restarts the host and checks persistence and whitelist enforcement.
 Minecraft 1.12.2 lacks the LAN port field, player limit and whitelist.
 
 On Linux, install Python 3 (standard library only), Xvfb, xdotool, ImageMagick,
-Mesa software rendering and x11-xserver-utils. Use Java 25 for HeadlessMC and
+Mesa software rendering with EGL (used by Minecraft 26.3+) and x11-xserver-utils. Use Java 25 for HeadlessMC and
 pass the game's JDK with `--game-java /path/to/jdk` (repeatable; `JAVA_HOME_*`
 is detected automatically). Downloads and the hybrid UUID check need internet
 access. Run one test at a time with ports 25601 and 25602 free.
