@@ -2,7 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "dev.xhyrom.lanprops.common.mixin",
-  "compatibilityLevel": "JAVA_${java_version}",
+  "compatibilityLevel": "${mixin_compatibility}",
   "injectors": { "defaultRequire": 1 },
   "client": [
     "SettingsAccessor",

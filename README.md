@@ -32,11 +32,11 @@ Install the mod on the client hosting the world. Open **Open to LAN** and click 
 ### Minecraft versions
 
 - **Fabric:** 1.19.4, 1.20–1.20.6, 1.21–1.21.11, 25w14craftmine, 26.1–26.4.1.
-- **Forge:** 1.12–1.12.2, 1.20–1.20.4, 1.21–1.21.8.
-- **NeoForge:** 1.20.2–1.20.4, 1.21–1.21.8.
-- **Quilt:** 1.20–1.20.6, 1.21–1.21.8.
+- **Forge:** 1.12–1.12.2, 1.20–1.20.4, 1.21–1.21.11, 26.1–26.4.1.
+- **NeoForge:** 1.20.2–1.20.4, 1.21–1.21.11, 26.1–26.4.1.
+- **Quilt:** 1.20–1.20.6, 1.21–1.21.11, 26.1–26.4.1.
 
-Choose the jar whose version range includes your game. Fabric builds need Fabric API; those for 1.21.9 and newer also require Fabric Loader 0.20.1 or later. Minecraft 26.x uses Java 25.
+Choose the jar whose version range includes your game. Fabric builds need Fabric API; those for 1.21.9 and newer also require Fabric Loader 0.20.1 or later. Quilt builds for 1.21.9 and newer need Quilt Loader 0.30.1 or later. Minecraft 26.x uses Java 25. NeoForge builds for 26.4.1 are beta builds of NeoForge.
 
 ### Hybrid Mode
 
