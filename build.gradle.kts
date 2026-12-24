@@ -27,6 +27,7 @@ val modrinthToken = providers.gradleProperty("modrinth.token")
 val curseforgeOptions = publishMods.curseforgeOptions {
     accessToken.set(curseforgeToken)
     projectId.set("1330710")
+    clientRequired.set(true)
 }
 
 val modrinthOptions = publishMods.modrinthOptions {
@@ -66,22 +67,26 @@ val collectMods = tasks.register<Sync>("collectMods") {
     }
 }
 
-fun modern(vararg versions: String) = VersionConfig(
+fun modern(forgeVersion: String, neoForgeVersion: String, vararg versions: String) = VersionConfig(
     minecraftVersion = versions.last(),
     supportedMinecraftVersions = versions.toList(),
     javaVersion = if (versions.last().startsWith("26.")) JavaVersion.toVersion(25) else JavaVersion.VERSION_21,
     mappings = MappingsConfig("mojmap"),
     fabricLoaderVersion = "0.20.1",
+    forgeVersion = forgeVersion,
+    neoForgeVersion = neoForgeVersion,
+    quiltVersion = "0.30.1",
     modern = true
 )
 
 val versionConfigs = mapOf(
-    "v26_4" to modern("26.4", "26.4.1"),
-    "v26_3" to modern("26.3"),
-    "v26_2" to modern("26.2"),
-    "v26_1" to modern("26.1", "26.1.1", "26.1.2"),
-    "v1_21_11" to modern("1.21.11"),
-    "v1_21_9" to modern("1.21.9", "1.21.10"),
+    // NeoForge 26.4.1.5-beta drops vanilla clients (duplicate neoforge:vanilla_filter), 4-beta works.
+    "v26_4" to modern("68.0.2", "4-beta", "26.4", "26.4.1"),
+    "v26_3" to modern("66.1.13", "119", "26.3"),
+    "v26_2" to modern("65.1.10", "95", "26.2"),
+    "v26_1" to modern("64.1.8", "130", "26.1", "26.1.1", "26.1.2"),
+    "v1_21_11" to modern("61.2.6", "48", "1.21.11"),
+    "v1_21_9" to modern("60.1.18", "64", "1.21.9", "1.21.10"),
     "v1_19_4" to VersionConfig(
         minecraftVersion = "1.19.4",
         supportedMinecraftVersions = listOf("1.19.4"),
@@ -212,6 +217,35 @@ publishMods {
     changelog = getLatestChangelog()
 }
 
+val packFormats = mapOf(
+    "v1_21_9" to ("88" to "88"),
+    "v1_21_11" to ("[94, 1]" to "94"),
+    "v26_1" to ("[101, 1]" to "[101, 1]"),
+    "v26_2" to ("[107, 1]" to "[107, 1]"),
+    "v26_3" to ("121" to "121"),
+    "v26_4" to ("129" to "129"),
+)
+
+val loaderVersionRanges = mapOf(
+    "v1_21_9" to ("[59,61)" to "[21.9,21.11)"),
+    "v1_21_11" to ("[61,62)" to "[21.11,21.12)"),
+    "v26_1" to ("[62,65)" to "[26,26.2)"),
+    "v26_2" to ("[65,66)" to "[26.2,26.3)"),
+    "v26_3" to ("[66,67)" to "[26.3,26.4)"),
+    "v26_4" to ("[67,69)" to "[26.4,26.5)"),
+)
+
+fun nextMinecraftVersion(version: String): String {
+    val parts = version.split(".")
+    return if (parts[0] == "1" && parts.size >= 3) {
+        "${parts[0]}.${parts[1]}.${(parts[2].toIntOrNull() ?: 0) + 1}"
+    } else if (parts.size >= 2) {
+        "${parts[0]}.${(parts[1].toIntOrNull() ?: 0) + 1}"
+    } else {
+        version
+    }
+}
+
 fun Project.configureVersionSpecificModule() {
     if (!name.matches(Regex("(common|fabric|forge|neoforge|quilt|ornithe)-v[a-zA-Z0-9_]+"))) {
         throw GradleException("Unknown project format: $name")
@@ -265,12 +299,19 @@ fun Project.configureVersionSpecificModule() {
         inputs.property("minecraft_min", config.supportedMinecraftVersions.first())
         inputs.property("minecraft_max", config.supportedMinecraftVersions.last())
         inputs.property("java_version", config.javaVersion.majorVersion)
+        // Forge bundles Mixin 0.8.7 which only knows levels up to JAVA_21.
+        inputs.property("mixin_compatibility", "JAVA_${minOf(config.javaVersion.majorVersion.toInt(), 21)}")
         inputs.property("fabric_loader", config.fabricLoaderVersion)
         inputs.property("lan_screen", when (versionKey) {
             "v26_2" -> "MultiplayerOptionsScreen"
             "v26_3", "v26_4" -> "WorldOptionsScreen"
             else -> "ShareToLanScreen"
         })
+        inputs.property("minecraft_next", nextMinecraftVersion(config.supportedMinecraftVersions.last()))
+        inputs.property("forge_range", loaderVersionRanges[versionKey]?.first ?: "[1,)")
+        inputs.property("neoforge_range", loaderVersionRanges[versionKey]?.second ?: "[1,)")
+        inputs.property("pack_min_format", packFormats[versionKey]?.first ?: "8")
+        inputs.property("pack_max_format", packFormats[versionKey]?.second ?: "8")
 
         filesMatching(listOf("pack.mcmeta", "mcmod.info", "fabric.mod.json", "quilt.mod.json", "META-INF/mods.toml", "META-INF/neoforge.mods.toml", "${modId}.mixins.json")) {
             expand(inputs.properties)
@@ -509,6 +550,13 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
 
     val shadowBundle: Configuration by configurations.creating
     val isLegacyVersion = config.minecraftVersion.startsWith("1.7.")
+    val remap = !config.minecraftVersion.startsWith("26.")
+    if (config.modern) {
+        sourceSets.main {
+            java.srcDir("../modern/src/main/java")
+            resources.srcDir("../modern/src/main/resources")
+        }
+    }
 
     unimined.minecraft {
         version(config.minecraftVersion)
@@ -538,7 +586,7 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
             }
         }
 
-        defaultRemapJar = true
+        defaultRemapJar = remap
     }
 
     dependencies {
@@ -562,18 +610,18 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
         }
     }
 
+    val output = if (remap) {
+        tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+    } else {
+        tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    }
     publishMods.modrinth("modrinth-forge-$versionKey") {
         version = "${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
         minecraftVersions.addAll(config.supportedMinecraftVersions)
 
         from(modrinthOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties Forge ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("forge")
@@ -585,12 +633,7 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
 
         from(curseforgeOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties Forge ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("forge")
@@ -605,6 +648,15 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
         }
     }
 
+    configureShadowJar(shadowBundle)
+    if (!remap) {
+        tasks.named<ShadowJar>("shadowJar") {
+            archiveFileName.set("${base.archivesName.get()}.jar")
+        }
+        tasks.jar { archiveClassifier.set("dev") }
+        tasks.build { dependsOn(tasks.named("shadowJar")) }
+        return
+    }
     tasks.named<RemapJarTask>("remapJar") {
         dependsOn(tasks.named<ShadowJar>("shadowJar"))
         asJar {
@@ -617,13 +669,19 @@ fun Project.configureForgeModule(versionKey: String, config: VersionConfig) {
         dependsOn(tasks.named<RemapJarTask>("remapJar"))
     }
 
-    configureShadowJar(shadowBundle)
 }
 
 fun Project.configureNeoForgeModule(versionKey: String, config: VersionConfig) {
     apply(plugin = "xyz.wagyourtail.unimined")
 
     val shadowBundle: Configuration by configurations.creating
+    val remap = !config.minecraftVersion.startsWith("26.")
+    if (config.modern) {
+        sourceSets.main {
+            java.srcDir("../modern/src/main/java")
+            resources.srcDir("../modern/src/main/resources")
+        }
+    }
 
     unimined.minecraft {
         version(config.minecraftVersion)
@@ -646,7 +704,7 @@ fun Project.configureNeoForgeModule(versionKey: String, config: VersionConfig) {
             }
         }
 
-        defaultRemapJar = true
+        defaultRemapJar = remap
     }
 
     dependencies {
@@ -656,18 +714,18 @@ fun Project.configureNeoForgeModule(versionKey: String, config: VersionConfig) {
         shadowBundle(project(":common-$versionKey"))
     }
 
+    val output = if (remap) {
+        tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+    } else {
+        tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    }
     publishMods.modrinth("modrinth-neoforge-$versionKey") {
         version = "${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
         minecraftVersions.addAll(config.supportedMinecraftVersions)
 
         from(modrinthOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties NeoForge ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("neoforge")
@@ -679,17 +737,21 @@ fun Project.configureNeoForgeModule(versionKey: String, config: VersionConfig) {
 
         from(curseforgeOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties NeoForge ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("neoforge")
     }
 
+    configureShadowJar(shadowBundle)
+    if (!remap) {
+        tasks.named<ShadowJar>("shadowJar") {
+            archiveFileName.set("${base.archivesName.get()}.jar")
+        }
+        tasks.jar { archiveClassifier.set("dev") }
+        tasks.build { dependsOn(tasks.named("shadowJar")) }
+        return
+    }
     tasks.named<RemapJarTask>("remapJar") {
         dependsOn(tasks.named<ShadowJar>("shadowJar"))
         asJar {
@@ -702,16 +764,24 @@ fun Project.configureNeoForgeModule(versionKey: String, config: VersionConfig) {
         dependsOn(tasks.named<RemapJarTask>("remapJar"))
     }
 
-    configureShadowJar(shadowBundle)
 }
 
 fun Project.configureQuiltModule(versionKey: String, config: VersionConfig) {
     apply(plugin = "xyz.wagyourtail.unimined")
 
     val shadowBundle: Configuration by configurations.creating
+    val remap = !config.minecraftVersion.startsWith("26.")
+    if (config.modern) {
+        sourceSets.main {
+            java.srcDir("../modern/src/main/java")
+            resources.srcDir("../modern/src/main/resources")
+        }
+    }
 
     unimined.minecraft {
         version(config.minecraftVersion)
+
+        if (config.modern) side("client")
 
         quilt {
             loader(config.quiltVersion!!)
@@ -730,7 +800,7 @@ fun Project.configureQuiltModule(versionKey: String, config: VersionConfig) {
             }
         }
 
-        defaultRemapJar = true
+        defaultRemapJar = remap
     }
 
     dependencies {
@@ -740,23 +810,23 @@ fun Project.configureQuiltModule(versionKey: String, config: VersionConfig) {
         shadowBundle(project(":common-$versionKey"))
     }
 
+    val output = if (remap) {
+        tasks.named<RemapJarTask>("remapJar").flatMap { it.asJar.archiveFile }
+    } else {
+        tasks.named<ShadowJar>("shadowJar").flatMap { it.archiveFile }
+    }
     publishMods.modrinth("modrinth-quilt-$versionKey") {
         version = "${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
         minecraftVersions.addAll(config.supportedMinecraftVersions)
 
         from(modrinthOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties Quilt ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("quilt")
 
-        requires("qsl")
+        if (!config.modern) requires("qsl")
     }
 
     publishMods.curseforge("curseforge-quilt-$versionKey") {
@@ -765,19 +835,23 @@ fun Project.configureQuiltModule(versionKey: String, config: VersionConfig) {
 
         from(curseforgeOptions)
 
-        val remapJarProvider = provider {
-            tasks.named<RemapJarTask>("remapJar")
-                .flatMap { it.asJar.archiveFile }
-        }.flatMap { it }
-
-        file.set(remapJarProvider)
+        file.set(output)
         displayName = "LAN Properties Quilt ${modVersion}+${formatSupportedVersions(config.supportedMinecraftVersions)}"
 
         modLoaders.add("quilt")
 
-        requires("qsl")
+        if (!config.modern) requires("qsl")
     }
 
+    configureShadowJar(shadowBundle)
+    if (!remap) {
+        tasks.named<ShadowJar>("shadowJar") {
+            archiveFileName.set("${base.archivesName.get()}.jar")
+        }
+        tasks.jar { archiveClassifier.set("dev") }
+        tasks.build { dependsOn(tasks.named("shadowJar")) }
+        return
+    }
     tasks.named<RemapJarTask>("remapJar") {
         dependsOn(tasks.named<ShadowJar>("shadowJar"))
         asJar {
@@ -790,7 +864,6 @@ fun Project.configureQuiltModule(versionKey: String, config: VersionConfig) {
         dependsOn(tasks.named<RemapJarTask>("remapJar"))
     }
 
-    configureShadowJar(shadowBundle)
 }
 
 fun Project.configureOrnitheModule(versionKey: String, config: VersionConfig) {

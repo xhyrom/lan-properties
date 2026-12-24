@@ -18,7 +18,9 @@ import java.util.Properties;
 import java.util.Set;
 
 public final class PropertiesScreen extends Screen {
-    private static final Component TITLE = Component.translatable("lan_properties.gui.properties");
+    // Quilt loads no mod resources without QSL, which has no release for these versions.
+    private static final Component TITLE = Component.translatableWithFallback("lan_properties.gui.properties", "Properties");
+    private static final Component OPEN_WORLD = Component.translatableWithFallback("lan_properties.gui.open_world", "Open World Folder");
     // Only the keys the mixins honour; world rules belong to vanilla's own screens.
     private static final Set<String> SHOWN = Set.of(
             "accepts-transfers", "allow-flight", "broadcast-console-to-ops", "enable-status",
@@ -78,7 +80,7 @@ public final class PropertiesScreen extends Screen {
         });
         scroll = layout.addToContents(new ScrollableLayout(minecraft, rows, layout.getContentHeight()));
         var footer = layout.addToFooter(LinearLayout.horizontal().spacing(8));
-        footer.addChild(Button.builder(Component.translatable("lan_properties.gui.open_world"),
+        footer.addChild(Button.builder(OPEN_WORLD,
                 button -> WorldFolder.open(minecraft.getSingleplayerServer().getWorldPath(LevelResource.ROOT))).build());
         footer.addChild(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).build());
         layout.visitWidgets(this::addRenderableWidget);

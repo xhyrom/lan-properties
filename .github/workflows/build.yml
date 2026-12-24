@@ -63,6 +63,24 @@ jobs:
           - { target: v1_21, loader: forge, minecraft: '1.21.1' }
           - { target: v1_21, loader: neoforge, minecraft: '1.21.1' }
           - { target: v1_21_6, loader: neoforge, minecraft: '1.21.8' }
+          - { target: v1_21_9, loader: forge, minecraft: '1.21.10' }
+          - { target: v1_21_11, loader: forge, minecraft: '1.21.11' }
+          - { target: v26_1, loader: forge, minecraft: '26.1.2' }
+          - { target: v26_2, loader: forge, minecraft: '26.2' }
+          - { target: v26_3, loader: forge, minecraft: '26.3' }
+          - { target: v26_4, loader: forge, minecraft: '26.4.1' }
+          - { target: v1_21_9, loader: neoforge, minecraft: '1.21.10' }
+          - { target: v1_21_11, loader: neoforge, minecraft: '1.21.11' }
+          - { target: v26_1, loader: neoforge, minecraft: '26.1.2' }
+          - { target: v26_2, loader: neoforge, minecraft: '26.2' }
+          - { target: v26_3, loader: neoforge, minecraft: '26.3' }
+          - { target: v26_4, loader: neoforge, minecraft: '26.4.1' }
+          - { target: v1_21_9, loader: quilt, minecraft: '1.21.10' }
+          - { target: v1_21_11, loader: quilt, minecraft: '1.21.11' }
+          - { target: v26_1, loader: quilt, minecraft: '26.1.2' }
+          - { target: v26_2, loader: quilt, minecraft: '26.2' }
+          - { target: v26_3, loader: quilt, minecraft: '26.3' }
+          - { target: v26_4, loader: quilt, minecraft: '26.4.1' }
     steps:
       - name: Checkout source
         uses: actions/checkout@v4.1.1

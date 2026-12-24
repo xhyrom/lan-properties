@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0
+
+- Added Forge, NeoForge and Quilt builds for Minecraft 1.21.9–1.21.11 and 26.1–26.4.1.
+- Editor labels fall back to English on Quilt, which does not load mod resources without QSL.
+
 ## 1.1.0
 
 - Added Fabric builds for Minecraft 1.19.4, 1.21.9–1.21.11 and 26.1–26.4.1.

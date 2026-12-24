@@ -110,7 +110,7 @@ class Launcher:
         path.parent.mkdir(exist_ok=True)
         return path.open("wb")
 
-    def add_player(self, name, mods=()):
+    def add_player(self, name, mods=(), loader=None):
         config = self.work / "headlessmc" / name
         shutil.rmtree(config, ignore_errors=True)
         config.mkdir(parents=True)
@@ -128,7 +128,17 @@ class Launcher:
             settings["hmc.java.versions"] = ",".join(self.game_javas)
         (config / "config.properties").write_text("".join(f"{key}={value}\n" for key, value in settings.items()))
         self._login(name)
+        if loader == "quilt":
+            self._plugin(name, "quilt")
         return directory
+
+    def _plugin(self, name, plugin):
+        command, env = self._command(name)
+        result = subprocess.run(command, env=env, input=f"plugin download {plugin}\nexit\n", text=True,
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300)
+        installed = list((self.work / "headlessmc" / name / "plugins").glob(f"{plugin}-*.jar"))
+        if not installed:
+            raise RuntimeError(f"could not install the HeadlessMC {plugin} plugin: {result.stdout[-800:]}")
 
     def _login(self, name):
         command, env = self._command(name, "login", "--provider", "offline")
