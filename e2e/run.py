@@ -19,6 +19,7 @@ from screen import Font, Screen
 
 HOST, GUEST, PROBE = "E2EHost", "zzE2EGuest42", "zzE2EProbe42"
 FIELD_X = 795  # every editor has its fields here at 1280x720
+QUILT_LOADER = "0.30.1"  # the newest loader with a profile for 26.4.1
 KNOWN_NAME, KNOWN_UUID = "jeb_", "853c80ef-3c37-49fd-aa49-938b674adae6"
 PORT = 25601
 
@@ -219,7 +220,7 @@ def scenario(host, launcher, screen, minecraft):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--loader", required=True, choices=["fabric", "forge", "neoforge"])
+    parser.add_argument("--loader", required=True, choices=["fabric", "forge", "neoforge", "quilt"])
     parser.add_argument("--minecraft", required=True)
     parser.add_argument("--jar", required=True, type=pathlib.Path, help="the mod jar, or a directory with one jar for the loader")
     parser.add_argument("--work", type=pathlib.Path, default=pathlib.Path("build/e2e"), help="downloads, logs and screenshots")
@@ -244,9 +245,9 @@ def main():
         mods = [jars[0].resolve()]
         if args.loader == "fabric":
             mods.append(fabric_api(args.minecraft, work / "downloads"))
-        launcher.add_player(HOST, mods)
-        launcher.add_player(GUEST)
-        version = (args.loader, args.minecraft)
+        launcher.add_player(HOST, mods, args.loader)
+        launcher.add_player(GUEST, loader=args.loader)
+        version = (args.loader, args.minecraft) + ((QUILT_LOADER,) if args.loader == "quilt" else ())
         launcher.install(HOST, *version)
         launcher.install(GUEST, args.minecraft)
         screen.font = Font(launcher.client_jar(args.minecraft))

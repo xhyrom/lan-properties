@@ -96,8 +96,10 @@ class Screen:
         if not display:
             raise RuntimeError("Xvfb did not start")
         # 26.3's SDL backend requests an accelerated GLX visual, unavailable on Xvfb.
+        # No Vulkan under Xvfb: drivers without DRI3 crash, so use Mesa's software OpenGL.
         self.env = dict(os.environ, DISPLAY=f":{display}", LIBGL_ALWAYS_SOFTWARE="1",
-                        SDL_VIDEO_FORCE_EGL="1")
+                        SDL_VIDEO_FORCE_EGL="1", VK_DRIVER_FILES="/nonexistent/vulkan-icd.json",
+                        VK_ICD_FILENAMES="/nonexistent/vulkan-icd.json")
         self.env.pop("WAYLAND_DISPLAY", None)
 
     def close(self):
@@ -141,11 +143,12 @@ class Screen:
     def replace_text(self, x, y, text):
         self.click(x, y)
         # 1.12.2 polls the modifier once per frame, a plain "key ctrl+a" is too short for it.
-        for action in (("keydown", "ctrl"), ("keydown", "a"), ("keyup", "a"), ("keyup", "ctrl")):
-            self._xdotool(*action)
-            time.sleep(0.2)
-        self._xdotool("type", "--delay", 60, text)
-        time.sleep(0.4)
+        for _ in range(2):
+            for action in (("keydown", "ctrl"), ("keydown", "a"), ("keyup", "a"), ("keyup", "ctrl")):
+                self._xdotool(*action)
+                time.sleep(0.2)
+        self._xdotool("type", "--clearmodifiers", "--delay", 90, text)
+        time.sleep(0.5)
 
     def scroll_down(self):
         self.move(WIDTH // 2 + 1, HEIGHT // 2)
